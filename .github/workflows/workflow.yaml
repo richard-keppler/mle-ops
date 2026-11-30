@@ -1,0 +1,58 @@
+name: Train model
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/workflow.yaml"
+      - "src/**"
+      - "dvc.yaml"
+      - "dvc.lock"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".python-version"
+  pull_request:
+    paths:
+      - ".github/workflows/workflow.yaml"
+      - "src/**"
+      - "dvc.yaml"
+      - "dvc.lock"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".python-version"
+  workflow_dispatch:
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    env:
+      DEVELOPER: github-actions
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.2.0
+        with:
+          version: "0.13.5"
+
+      - name: Install project dependencies
+        run: uv sync --locked
+
+      - name: Run DVC pipeline (download data + train)
+        run: uv run dvc repro
+
+      - name: Show metrics
+        run: uv run dvc metrics show
+
+      - name: Upload model and MLflow tracking data
+        uses: actions/upload-artifact@v4
+        with:
+          name: training-results
+          path: |
+            models/
+            mlflow.db
+            mlruns/
+          if-no-files-found: error
+          
