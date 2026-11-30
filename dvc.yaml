@@ -1,0 +1,21 @@
+stages:
+  prepare_data:
+    cmd: uv run python src/preprocess.py
+    deps:
+      - src/preprocess.py
+      - uv.lock
+    outs:
+      - data/green_tripdata_2024-01.parquet
+
+  train_model:
+    cmd: uv run python src/train.py
+    deps:
+      - src/preprocess.py
+      - src/train.py
+      - data/green_tripdata_2024-01.parquet
+      - uv.lock
+    outs:
+      - models/model.joblib
+    metrics:
+      - models/metrics.json:
+          cache: false

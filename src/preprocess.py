@@ -51,3 +51,7 @@ def clean_data(df: pd.DataFrame) -> pd.DataFrame:
 def build_training_data(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
     cleaned = clean_data(df)
     return prepare_features(cleaned), cleaned[TARGET]
+
+if __name__ == "__main__":
+    path = download_data()
+    print(f"Data available at {path}")
