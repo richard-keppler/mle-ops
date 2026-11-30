@@ -19,7 +19,7 @@ from preprocess import (
     TARGET,
     YEAR,
     build_training_data,
-    download_data,
+    get_data_path,
     load_data,
 )
 logging.getLogger("mlflow.utils").setLevel(logging.WARNING)
@@ -79,7 +79,7 @@ def register_model(model_info, run_id: str) -> None:
 
 
 def main() -> None:
-    data_path = download_data(COLOR, YEAR, MONTH)
+    data_path = get_data_path(COLOR, YEAR, MONTH)
     X, y = build_training_data(load_data(data_path))
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=TEST_SIZE, random_state=RANDOM_STATE

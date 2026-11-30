@@ -167,7 +167,7 @@ cython_debug/
 /mlflow.db*
 
 # Models
-/models
+/models/model.joblib
 
 # test
 /src/test.ipynb

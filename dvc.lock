@@ -1,0 +1,46 @@
+schema: '2.0'
+stages:
+  prepare_data:
+    cmd: uv run python src/preprocess.py
+    deps:
+    - path: src/preprocess.py
+      hash: md5
+      md5: b32cca61b474a62adc05ebda15b6982c
+      size: 1801
+    - path: uv.lock
+      hash: md5
+      md5: baf591521c54955c82ea98b7bad5966b
+      size: 856833
+    outs:
+    - path: data/green_tripdata_2024-01.parquet
+      hash: md5
+      md5: 33f3af0093a4bea95512fbd0df7f1b84
+      size: 1362284
+  train_model:
+    cmd: uv run python src/train.py
+    deps:
+    - path: data/green_tripdata_2024-01.parquet
+      hash: md5
+      md5: 33f3af0093a4bea95512fbd0df7f1b84
+      size: 1362284
+    - path: src/preprocess.py
+      hash: md5
+      md5: b32cca61b474a62adc05ebda15b6982c
+      size: 1801
+    - path: src/train.py
+      hash: md5
+      md5: 0b6b65eb8837340cebe027923ca9f00f
+      size: 3588
+    - path: uv.lock
+      hash: md5
+      md5: baf591521c54955c82ea98b7bad5966b
+      size: 856833
+    outs:
+    - path: models/metrics.json
+      hash: md5
+      md5: 5212b1fe0d955b3cbab8008dbefe201c
+      size: 31
+    - path: models/model.joblib
+      hash: md5
+      md5: 9fc0407d4c1a5cb22bbd89b1695e85b4
+      size: 14514
