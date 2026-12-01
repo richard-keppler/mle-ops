@@ -1,5 +1,3 @@
-"""Download, load and preprocess the green taxi trip data."""
-
 from pathlib import Path
 from urllib.request import urlretrieve
 import pandas as pd
