@@ -2,12 +2,18 @@ from fastapi import FastAPI, Response
 from pydantic import Field, BaseModel
 import pandas as pd
 import joblib
+import os
+import threading
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from pathlib import Path
 from src.preprocess import ROOT_DIR, prepare_features
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 MODEL_PATH = ROOT_DIR / "models" / "model.joblib"
+REQUEST_LOG_PATH = Path(os.getenv("REQUEST_LOG_PATH", ROOT_DIR / "logs" / "requests.csv"))
 
 ml = {}
+log_lock = threading.Lock()
 PREDICTION_COUNTER = Counter("predictions_total", "Total number of predictions")
 PREDICTED_DURATION = Histogram("predicted_duration_minutes", "Duration of predictions", 
                                buckets=[5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60])
@@ -31,6 +37,13 @@ class Answer(BaseModel):
     trip_duration: float
 
 
+def log_request(data, prediction):
+    row = pd.DataFrame([{"timestamp": datetime.now(timezone.utc).isoformat(), **data, "prediction": prediction}])
+    with log_lock:
+        REQUEST_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        row.to_csv(REQUEST_LOG_PATH, mode="a", header=not REQUEST_LOG_PATH.exists(), index=False)
+
+
 @app.get("/health")
 def healthcheck():
     return {"message": "API works!"}
@@ -44,6 +57,7 @@ def predict(request: TripRequest):
         pred_number = float(pred[0])
         PREDICTION_COUNTER.inc()
         PREDICTED_DURATION.observe(pred_number)
+    log_request(request.model_dump(), pred_number)
     return Answer(trip_duration=pred_number)
 
 @app.get("/metrics")

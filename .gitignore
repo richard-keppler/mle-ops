@@ -174,3 +174,5 @@ cython_debug/
 
 # test
 /src/test.ipynb
+# API request log (input for the Evidently drift report)
+/logs/
