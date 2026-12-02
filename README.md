@@ -29,6 +29,7 @@ API ──▶ logs/requests.csv ──▶ Evidently ◀── January training d
 | `dvc.yaml`, `dvc.lock` | Pipeline stages `prepare_data` → `train_model` |
 | `Dockerfile`, `docker-compose.yaml` | API image and the monitoring stack |
 | `monitoring/` | Prometheus scrape config, Grafana datasource and dashboard (provisioned) |
+| `tests/test_api.py` | Smoke tests for the API and preprocessing |
 | `.github/workflows/workflow.yaml` | Retraining workflow |
 
 ## Setup
@@ -42,7 +43,23 @@ uv run dvc metrics show   # RMSE of the trained model
 ```
 
 `dvc repro` only reruns stages whose inputs changed. Runs are tracked in `mlflow.db`; inspect them with
-`uv run mlflow ui --backend-store-uri sqlite:///mlflow.db`.
+`uv run mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5001` (on macOS port 5000 is
+used by AirPlay). Every training run logs parameters, the RMSE and the model, and registers a new
+version of `green-taxi-ride-duration` with the alias `production`.
+
+![MLflow training runs](images/mlflow-runs.png)
+
+![MLflow registered model](images/mlflow-model.png)
+
+## Tests
+
+```bash
+uv run pytest
+```
+
+Smoke tests in `tests/test_api.py` check `/health`, `/predict` (plausible result, request logging,
+`422` for invalid input), `/metrics`, and the preprocessing (IDs cast to strings, cleaning filters).
+They need the trained model, so run `dvc repro` first; CI runs them right after training.
 
 ## Prediction API
 
@@ -135,7 +152,7 @@ quality before triggering retraining.
 
 `.github/workflows/workflow.yaml` runs on pushes to `main`, on pull requests and manually, but only
 when code, pipeline or dependencies change. It installs the locked environment with uv, runs
-`dvc repro`, prints the metrics and uploads the model, `metrics.json` and the MLflow data as a
+`dvc repro`, prints the metrics, runs the smoke tests and uploads the model, `metrics.json` and the MLflow data as a
 build artifact.
 
 ![GitHub Actions runs](images/github-actions.png)
