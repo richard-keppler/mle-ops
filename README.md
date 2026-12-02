@@ -14,7 +14,7 @@ GitHub Actions: on push / PR ──▶ uv sync ──▶ dvc repro ──▶ upl
 
 docker compose:  api (:8000) ◀── scrape /metrics ── prometheus (:9090) ◀── grafana (:3000)
 
-Evidently: January (reference) vs. February (current) ──▶ reports/drift_report.html
+API ──▶ logs/requests.csv ──▶ Evidently ◀── January training data ──▶ reports/*.html
 ```
 
 ## Project Structure
@@ -23,9 +23,9 @@ Evidently: January (reference) vs. February (current) ──▶ reports/drift_re
 |---|---|
 | `src/preprocess.py` | Download, load and clean the data; shared feature function for training and serving |
 | `src/train.py` | Train a `DictVectorizer` + `LinearRegression` pipeline, log to MLflow, register the model |
-| `src/api.py` | FastAPI service with `/health`, `/predict` and Prometheus `/metrics` |
+| `src/api.py` | FastAPI service with `/health`, `/predict` and Prometheus `/metrics`; logs every request |
 | `src/send_requests.py` | Sends real February trips to the API to simulate traffic |
-| `src/generate_report.py` | Evidently data-drift and regression-quality report |
+| `src/generate_report.py` | Evidently reports: drift of logged API requests, model quality January vs. February |
 | `dvc.yaml`, `dvc.lock` | Pipeline stages `prepare_data` → `train_model` |
 | `Dockerfile`, `docker-compose.yaml` | API image and the monitoring stack |
 | `monitoring/` | Prometheus scrape config, Grafana datasource and dashboard (provisioned) |
@@ -74,7 +74,7 @@ uv run python src/send_requests.py     # ~200 requests with February trips
 |---|---|
 | API | http://localhost:8000/docs |
 | Prometheus | http://localhost:9090 (Status → Targets: `taxi_api` should be UP) |
-| Grafana | http://localhost:3000 (admin / admin) → dashboard "Taxi Ride Duration API" |
+| Grafana | http://localhost:3000 → dashboard "Taxi Ride Duration API" (anonymous read access; admin / admin to edit) |
 
 The API exposes `predictions_total`, `predicted_duration_minutes` (histogram) and
 `request_latency_seconds` (histogram). Datasource and dashboard are provisioned from
@@ -82,16 +82,28 @@ The API exposes `predictions_total`, `predicted_duration_minutes` (histogram) an
 total predictions, predictions per second, average predicted duration, latency (p50/p95) and the
 distribution of predictions.
 
-### Evidently Drift Report
+![Grafana dashboard](images/grafana-dashboard.png)
+
+![Prometheus target](images/prometheus-targets.png)
+
+### Evidently Reports
+
+Every `/predict` call is appended to `logs/requests.csv` (timestamp, inputs, prediction). With
+Docker Compose the folder is mounted into the API container, so the log is available on the host.
 
 ```bash
 uv run python src/generate_report.py
-open reports/drift_report.html
+open reports/api_drift_report.html reports/model_quality_report.html
 ```
 
-The report compares 10,000 trips from January 2024 (training data, reference) with February 2024
-(current) using `DataDriftPreset` and `RegressionPreset`. Location IDs are declared as categorical
-columns so Evidently applies categorical drift tests.
+| Report | Reference | Current | Content |
+|---|---|---|---|
+| `api_drift_report.html` | 10,000 January trips (training data) with model predictions | requests logged by the API | `DataDriftPreset` on inputs and predictions |
+| `model_quality_report.html` | 10,000 January trips | 10,000 February trips | `DataDriftPreset` + `RegressionPreset` (needs the true duration, which the API log does not have) |
+
+Location IDs are declared as categorical columns so Evidently applies categorical drift tests.
+
+![Evidently drift report on API requests](images/evidently-api-drift.png)
 
 ## Results
 
@@ -103,11 +115,21 @@ columns so Evidently applies categorical drift tests.
 | Mean trip distance (miles) | 2.72 | 2.74 |
 | Mean duration (minutes) | 13.56 | 13.65 |
 
-The held-out test RMSE of the trained model is **5.07 minutes**. Between January and February the
-distributions of trip distance, duration and predictions barely move (normalised Wasserstein
-distance ≈ 0.01, far below the usual drift threshold of 0.1), and the error increases only slightly.
-The model is therefore still valid for February; a clear rise in drift or RMSE would trigger
-retraining via the GitHub Actions workflow.
+The held-out test RMSE of the trained model is **5.07 minutes**.
+
+**Model quality report (January vs. February, 10,000 trips each):** no drift in any column
+(0 of 5; trip distance 0.03, duration 0.03, predictions 0.02 normalised Wasserstein distance; location
+IDs ≈ 0.08 Jensen-Shannon distance, threshold 0.1). MAE moves from 3.44 to 3.50 minutes. The model
+is still valid for February.
+
+**API drift report (January vs. ~1,300 logged requests with February trips):** trip distance and
+predictions show no drift, but both location IDs are flagged (Jensen-Shannon distance 0.28 and 0.19).
+The same February trips do not drift in the 10,000-trip comparison, so this flag mostly reflects
+the small request sample spread over ~260 location categories rather than a real change in demand.
+It shows why drift results always need a sufficiently large current window and a look at model
+quality before triggering retraining.
+
+![Evidently model quality report](images/evidently-model-quality.png)
 
 ## CI: Automated Retraining
 
@@ -115,6 +137,8 @@ retraining via the GitHub Actions workflow.
 when code, pipeline or dependencies change. It installs the locked environment with uv, runs
 `dvc repro`, prints the metrics and uploads the model, `metrics.json` and the MLflow data as a
 build artifact.
+
+![GitHub Actions runs](images/github-actions.png)
 
 ## Limitations
 

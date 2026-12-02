@@ -20,3 +20,5 @@ solution/mlruns/
 solution/*.db*
 solution/monitoring/requests.csv
 solution/monitoring/reports/
+logs/
+reports/
