@@ -169,5 +169,8 @@ cython_debug/
 # Models
 /models/model.joblib
 
+# Evidently reports (regenerate with src/generate_report.py)
+/reports/
+
 # test
 /src/test.ipynb
