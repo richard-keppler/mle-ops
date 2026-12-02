@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/workflow.yaml"
       - "src/**"
+      - "tests/**"
       - "dvc.yaml"
       - "dvc.lock"
       - "pyproject.toml"
@@ -15,6 +16,7 @@ on:
     paths:
       - ".github/workflows/workflow.yaml"
       - "src/**"
+      - "tests/**"
       - "dvc.yaml"
       - "dvc.lock"
       - "pyproject.toml"
@@ -45,6 +47,9 @@ jobs:
 
       - name: Show metrics
         run: uv run dvc metrics show
+
+      - name: Smoke test API and preprocessing
+        run: uv run pytest -v
 
       - name: Upload model and MLflow tracking data
         uses: actions/upload-artifact@v4
