@@ -11,14 +11,14 @@ DELAY = 0.2
 MONTH = 2
 
 
-def load_requests(n: int = N_REQUESTS) -> list[dict]:
+def load_requests(n = N_REQUESTS):
     path = download_data(month=MONTH)
     df = clean_data(load_data(path))
     sample = df[FEATURES].sample(n=n, random_state=42)
     return sample.to_dict(orient="records")
 
 
-def send_requests(rows: list[dict]) -> None:
+def send_requests(rows):
     for i, row in enumerate(rows, start=1):
         response = requests.post(API_URL, json=row, timeout=5)
         response.raise_for_status()
